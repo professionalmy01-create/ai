@@ -12,6 +12,8 @@ class Settings(BaseSettings):
 
     SUPABASE_URL: str = ""
     SUPABASE_KEY: str = ""
+    # Server-only key. Never expose this value to the frontend.
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
     SUPABASE_JWT_SECRET: str = ""
 
     JWT_SECRET_KEY: str = "dev-secret-change-in-production"

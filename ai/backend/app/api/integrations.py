@@ -5,12 +5,8 @@ from typing import List
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.deps import (
-    _LOCAL_INTEGRATIONS,
-    _LOCAL_INTEGRATION_HISTORY,
-    _LOCAL_MEMBERSHIPS,
-    get_current_user,
-)
+from app.api.deps import _LOCAL_INTEGRATIONS, _LOCAL_INTEGRATION_HISTORY, get_current_user
+from app.core.database import require_workspace_membership
 from app.models.auth import UserProfile
 from app.models.integration import (
     ConnectionTestResponse,
@@ -20,16 +16,6 @@ from app.models.integration import (
 
 router = APIRouter()
 
-
-def _require_workspace_membership(workspace_id: str, user_id: str) -> None:
-    if not any(
-        m["workspace_id"] == workspace_id and m["user_id"] == user_id
-        for m in _LOCAL_MEMBERSHIPS
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access denied: you are not a member of this workspace.",
-        )
 
 
 def _to_public_response(record: dict) -> IntegrationResponse:
@@ -57,7 +43,7 @@ def list_integrations(
     workspace_id: str = Query(...),
     current_user: UserProfile = Depends(get_current_user),
 ):
-    _require_workspace_membership(workspace_id, current_user.id)
+    require_workspace_membership(workspace_id, current_user.id)
     return [
         _to_public_response(r)
         for r in _LOCAL_INTEGRATIONS.values()
@@ -70,7 +56,7 @@ def register_integration(
     payload: IntegrationCreateRequest,
     current_user: UserProfile = Depends(get_current_user),
 ):
-    _require_workspace_membership(payload.workspace_id, current_user.id)
+    require_workspace_membership(payload.workspace_id, current_user.id)
 
     integration_id = str(uuid.uuid4())
     created_at = datetime.now(timezone.utc).isoformat()
@@ -104,7 +90,7 @@ def test_integration_connection(
     if not record:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found.")
 
-    _require_workspace_membership(record["workspace_id"], current_user.id)
+    require_workspace_membership(record["workspace_id"], current_user.id)
     tested_at = datetime.now(timezone.utc).isoformat()
     start = time.perf_counter()
 
@@ -164,5 +150,5 @@ def get_integration_history(
     record = _LOCAL_INTEGRATIONS.get(integration_id)
     if not record:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found.")
-    _require_workspace_membership(record["workspace_id"], current_user.id)
+    require_workspace_membership(record["workspace_id"], current_user.id)
     return [h for h in _LOCAL_INTEGRATION_HISTORY if h["integration_id"] == integration_id]

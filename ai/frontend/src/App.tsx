@@ -1,4 +1,9 @@
 import React, { useEffect, useState } from "react";
+import { Route, Routes } from "react-router-dom";
+import { useAuth } from "./auth/AuthContext";
+import { LoginPage } from "./auth/LoginPage";
+import { ProtectedRoute } from "./auth/ProtectedRoute";
+import { FeaturePanel } from "./FeaturePanel";
 
 type NavItem =
   | "Overview"
@@ -53,15 +58,10 @@ interface Business {
   };
 }
 
-export function App() {
+function Dashboard() {
   const [darkMode, setDarkMode] = useState(true);
   const [activeNav, setActiveNav] = useState<NavItem>("Overview");
-  const [token, setToken] = useState<string | null>(null);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [isRegister, setIsRegister] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const { accessToken: token, signOut } = useAuth();
 
   const [workspaces, setWorkspaces] = useState<Array<{ id: string; name: string; slug: string; role: string }>>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>("");
@@ -84,30 +84,6 @@ export function App() {
       .catch(() => {});
   }, [apiBase]);
 
-  async function handleAuth(e: React.FormEvent) {
-    e.preventDefault();
-    setAuthError(null);
-    const endpoint = isRegister ? "/auth/register" : "/auth/login";
-    const body = isRegister ? { email, password, full_name: fullName } : { email, password };
-
-    try {
-      const res = await fetch(`${apiBase}${endpoint}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setAuthError(data.detail || "Authentication failed");
-        return;
-      }
-      setToken(data.access_token);
-      await fetchWorkspaces(data.access_token);
-    } catch {
-      setAuthError("Unable to reach backend API. Ensure FastAPI is running on port 8000.");
-    }
-  }
-
   async function fetchWorkspaces(authToken: string) {
     const res = await fetch(`${apiBase}/workspaces`, {
       headers: { Authorization: `Bearer ${authToken}` },
@@ -115,9 +91,13 @@ export function App() {
     if (res.ok) {
       const data = await res.json();
       setWorkspaces(data);
-      if (data.length > 0 && !selectedWorkspaceId) {
-        setSelectedWorkspaceId(data[0].id);
-        await fetchBusinesses(authToken, data[0].id);
+      const activeWorkspace = data.find((workspace: { id: string }) => workspace.id === selectedWorkspaceId) ?? data[0];
+      if (activeWorkspace) {
+        setSelectedWorkspaceId(activeWorkspace.id);
+        await fetchBusinesses(authToken, activeWorkspace.id);
+      } else {
+        setSelectedWorkspaceId("");
+        setBusinesses([]);
       }
     }
   }
@@ -131,6 +111,21 @@ export function App() {
       setBusinesses(await res.json());
     }
   }
+
+
+  useEffect(() => {
+    if (!token) {
+      setWorkspaces([]);
+      setSelectedWorkspaceId("");
+      setBusinesses([]);
+      return;
+    }
+    void fetchWorkspaces(token).catch(() => {
+      setWorkspaces([]);
+      setSelectedWorkspaceId("");
+      setBusinesses([]);
+    });
+  }, [token, apiBase]);
 
   async function handleCreateWorkspace(e: React.FormEvent) {
     e.preventDefault();
@@ -181,88 +176,6 @@ export function App() {
     ? "bg-slate-950 text-slate-100"
     : "bg-slate-50 text-slate-900";
 
-  if (!token) {
-    return (
-      <div className={`min-h-screen flex items-center justify-center p-6 ${themeClasses}`}>
-        <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-white">AIRE v1.5</h1>
-              <p className="text-xs text-slate-400 mt-1">Business Creation & Integration Platform</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setDarkMode(!darkMode)}
-              className="text-xs px-2.5 py-1 rounded border border-slate-700 text-slate-300 hover:bg-slate-800"
-            >
-              {darkMode ? "Light" : "Dark"}
-            </button>
-          </div>
-
-          <form onSubmit={handleAuth} className="space-y-4">
-            {isRegister && (
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                  placeholder="Jane Doe"
-                />
-              </div>
-            )}
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Email</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                placeholder="you@company.com"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Password</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                placeholder="••••••••"
-              />
-            </div>
-            {authError && (
-              <div className="text-xs text-rose-400 bg-rose-950/50 border border-rose-800 rounded p-2">
-                {authError}
-              </div>
-            )}
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-indigo-600 hover:bg-indigo-500 py-2 text-sm font-medium text-white transition"
-            >
-              {isRegister ? "Create Account" : "Sign In"}
-            </button>
-          </form>
-
-          <div className="mt-4 text-center">
-            <button
-              type="button"
-              onClick={() => setIsRegister(!isRegister)}
-              className="text-xs text-indigo-400 hover:underline"
-            >
-              {isRegister ? "Already have an account? Sign in" : "Need an account? Register"}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className={`min-h-screen flex ${themeClasses}`}>
       <aside className="w-64 border-r border-slate-800 p-4 flex flex-col justify-between">
@@ -299,7 +212,7 @@ export function App() {
           </button>
           <button
             type="button"
-            onClick={() => setToken(null)}
+            onClick={() => { void signOut(); }}
             className="text-xs text-rose-400 hover:underline"
           >
             Sign Out
@@ -449,6 +362,16 @@ export function App() {
           </section>
         )}
 
+        {activeNav !== "My Businesses" && activeNav !== "Create Business" && activeNav !== "Business Templates" && activeNav !== "Overview" && (
+          <FeaturePanel
+            section={activeNav}
+            apiBase={apiBase}
+            token={token ?? ""}
+            workspace={workspaces.find((ws) => ws.id === selectedWorkspaceId)}
+            businesses={businesses}
+          />
+        )}
+
         {activeNav === "My Businesses" && (
           <div className="space-y-3 max-w-3xl">
             {businesses.length === 0 ? (
@@ -479,6 +402,15 @@ export function App() {
         )}
       </main>
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/*" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+    </Routes>
   );
 }
 
