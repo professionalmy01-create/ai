@@ -1,9 +1,9 @@
-from datetime import datetime, timezone
-import uuid
 from typing import List
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.deps import _LOCAL_BUSINESSES, _LOCAL_MEMBERSHIPS, get_current_user
+from app.api.deps import get_current_user
+from app.core.database import get_supabase_admin
 from app.core.templates import get_template
 from app.models.auth import UserProfile
 from app.models.business import (
@@ -17,15 +17,25 @@ router = APIRouter()
 
 
 def _require_workspace_membership(workspace_id: str, user_id: str) -> None:
-    is_member = any(
-        m["workspace_id"] == workspace_id and m["user_id"] == user_id
-        for m in _LOCAL_MEMBERSHIPS
-    )
-    if not is_member:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access denied: you are not a member of this workspace.",
+    db = get_supabase_admin()
+    try:
+        membership = (
+            db.table("workspace_memberships")
+            .select("workspace_id")
+            .eq("workspace_id", workspace_id)
+            .eq("user_id", user_id)
+            .limit(1)
+            .execute()
+            .data
         )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not verify workspace membership.") from exc
+    if not membership:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied: you are not a member of this workspace.")
+
+
+def _to_response(row: dict) -> BusinessResponse:
+    return BusinessResponse(**row)
 
 
 @router.get("", response_model=List[BusinessResponse])
@@ -34,11 +44,20 @@ def list_businesses(
     current_user: UserProfile = Depends(get_current_user),
 ):
     _require_workspace_membership(workspace_id, current_user.id)
-    return [
-        BusinessResponse(**b)
-        for b in _LOCAL_BUSINESSES.values()
-        if b["workspace_id"] == workspace_id
-    ]
+    try:
+        rows = (
+            get_supabase_admin().table("businesses")
+            .select("*")
+            .eq("workspace_id", workspace_id)
+            .order("created_at", desc=True)
+            .execute()
+            .data or []
+        )
+        return [_to_response(row) for row in rows]
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not load businesses from the database.") from exc
 
 
 @router.post("", response_model=BusinessResponse, status_code=status.HTTP_201_CREATED)
@@ -47,17 +66,13 @@ def create_business(
     current_user: UserProfile = Depends(get_current_user),
 ):
     _require_workspace_membership(payload.workspace_id, current_user.id)
-
     config = payload.configuration
     objectives = list(payload.objectives)
 
     if payload.template_id:
         tpl = get_template(payload.template_id)
         if not tpl:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Template '{payload.template_id}' not found.",
-            )
+            raise HTTPException(status_code=404, detail=f"Template '{payload.template_id}' not found.")
         if config is None:
             config = BusinessConfiguration(
                 departments=list(tpl.suggested_departments),
@@ -70,10 +85,7 @@ def create_business(
     if config is None:
         config = BusinessConfiguration()
 
-    business_id = str(uuid.uuid4())
-    created_at = datetime.now(timezone.utc).isoformat()
     record = {
-        "id": business_id,
         "workspace_id": payload.workspace_id,
         "name": payload.name,
         "description": payload.description,
@@ -81,11 +93,17 @@ def create_business(
         "business_type": payload.business_type,
         "objectives": objectives,
         "template_id": payload.template_id,
-        "configuration": config.model_dump(),
-        "created_at": created_at,
+        "configuration": config.model_dump(mode="json"),
     }
-    _LOCAL_BUSINESSES[business_id] = record
-    return BusinessResponse(**record)
+    try:
+        rows = get_supabase_admin().table("businesses").insert(record).execute().data or []
+        if not rows:
+            raise RuntimeError("Business insert returned no record")
+        return _to_response(rows[0])
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not create business in the database.") from exc
 
 
 @router.put("/{business_id}/configuration", response_model=BusinessResponse)
@@ -94,10 +112,23 @@ def update_business_configuration(
     payload: BusinessUpdateConfigRequest,
     current_user: UserProfile = Depends(get_current_user),
 ):
-    record = _LOCAL_BUSINESSES.get(business_id)
-    if not record:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found.")
-
-    _require_workspace_membership(record["workspace_id"], current_user.id)
-    record["configuration"] = payload.configuration.model_dump()
-    return BusinessResponse(**record)
+    db = get_supabase_admin()
+    try:
+        rows = db.table("businesses").select("*").eq("id", business_id).limit(1).execute().data or []
+        if not rows:
+            raise HTTPException(status_code=404, detail="Business not found.")
+        _require_workspace_membership(rows[0]["workspace_id"], current_user.id)
+        updated = (
+            db.table("businesses")
+            .update({"configuration": payload.configuration.model_dump(mode="json")})
+            .eq("id", business_id)
+            .execute()
+            .data or []
+        )
+        if not updated:
+            raise HTTPException(status_code=404, detail="Business not found.")
+        return _to_response(updated[0])
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not update business configuration.") from exc
