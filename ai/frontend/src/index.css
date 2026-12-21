@@ -34,6 +34,6 @@
 .aire-light .aire-content .text-slate-100,.aire-light .aire-content .text-slate-50 { color:#172033; }
 .aire-light .aire-content .text-slate-400,.aire-light .aire-content .text-slate-500 { color:#64748b; }
 .aire-light .aire-content .border-slate-800 { border-color:#e5e9f1; }
-.aire-light .aire-content .bg-slate-900\\/50,.aire-light .aire-content .bg-slate-950\\/60 { background:#fff; }
+.aire-light .aire-content [class~="bg-slate-900/50"],.aire-light .aire-content [class~="bg-slate-950/60"] { background:#fff; }
 .aire-light .aire-content .bg-slate-950 { background:#f8fafc; }
 .aire-light .aire-content input,.aire-light .aire-content textarea,.aire-light .aire-content select { color:#172033; }
