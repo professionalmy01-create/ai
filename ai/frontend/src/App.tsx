@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import { LoginPage } from "./auth/LoginPage";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
@@ -90,9 +90,13 @@ function Dashboard() {
     if (res.ok) {
       const data = await res.json();
       setWorkspaces(data);
-      if (data.length > 0 && !selectedWorkspaceId) {
-        setSelectedWorkspaceId(data[0].id);
-        await fetchBusinesses(authToken, data[0].id);
+      const activeWorkspace = data.find((workspace: { id: string }) => workspace.id === selectedWorkspaceId) ?? data[0];
+      if (activeWorkspace) {
+        setSelectedWorkspaceId(activeWorkspace.id);
+        await fetchBusinesses(authToken, activeWorkspace.id);
+      } else {
+        setSelectedWorkspaceId("");
+        setBusinesses([]);
       }
     }
   }
@@ -106,6 +110,21 @@ function Dashboard() {
       setBusinesses(await res.json());
     }
   }
+
+
+  useEffect(() => {
+    if (!token) {
+      setWorkspaces([]);
+      setSelectedWorkspaceId("");
+      setBusinesses([]);
+      return;
+    }
+    void fetchWorkspaces(token).catch(() => {
+      setWorkspaces([]);
+      setSelectedWorkspaceId("");
+      setBusinesses([]);
+    });
+  }, [token, apiBase]);
 
   async function handleCreateWorkspace(e: React.FormEvent) {
     e.preventDefault();
@@ -375,4 +394,13 @@ function Dashboard() {
   );
 }
 
-export function App() {\n  return (\n    <Routes>\n      <Route path="/login" element={<LoginPage />} />\n      <Route path="/*" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />\n    </Routes>\n  );\n}\n\nexport default App;
+export function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/*" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+    </Routes>
+  );
+}
+
+export default App;
