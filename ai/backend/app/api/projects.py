@@ -259,7 +259,7 @@ def delete_task_checklist_item(
     require_workspace_membership(workspace_id, current_user.id)
     db = get_supabase_admin()
     try:
-        rows = (db.table("task_checklist_items").delete()
+        rows = (db.table("task_checklist_items").delete().select("id")
                 .eq("id", item_id).eq("task_id", task_id)
                 .eq("workspace_id", workspace_id).execute().data or [])
         if not rows:
