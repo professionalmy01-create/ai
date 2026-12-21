@@ -11,6 +11,7 @@ from app.api.integrations import router as integrations_router
 from app.api.workflows import router as workflows_router
 from app.api.reliability import router as reliability_router
 from app.api.dashboard import router as dashboard_router
+from app.api.projects import router as projects_router
 
 
 def create_app() -> FastAPI:
@@ -38,6 +39,7 @@ def create_app() -> FastAPI:
     app.include_router(workflows_router, prefix="/api/v1/workflows", tags=["Workflows"])
     app.include_router(reliability_router, prefix="/api/v1/reliability", tags=["Reliability"])
     app.include_router(dashboard_router, prefix="/api/v1/dashboard", tags=["Dashboard"])
+    app.include_router(projects_router, prefix="/api/v1", tags=["Projects and Tasks"])
 
     return app
 
