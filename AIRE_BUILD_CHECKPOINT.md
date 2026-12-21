@@ -72,3 +72,29 @@ AIRE v1.5 is **not complete**. Current work is still a partial backend foundatio
 
 ### Next action
 Continue by auditing the frontend routes/components and current migrations, then implement and test the M1 authentication/workspace flows end-to-end without merging or deploying.
+
+## Continuation checkpoint — authentication and environment audit
+
+### Verified by source inspection
+- React entry point mounts `BrowserRouter` and `AuthProvider`.
+- `AuthContext` restores the Supabase session and subscribes to auth-state changes.
+- `LoginPage` supports email/password sign-in and signup, with email-confirmation messaging.
+- `ProtectedRoute` blocks unauthenticated access and explains missing frontend Supabase configuration.
+- Backend `get_current_user` validates bearer tokens through Supabase Auth's `/auth/v1/user` endpoint; it does not trust locally minted tokens.
+- Workspace creation persists the workspace and owner membership through the server-side Supabase client.
+- Profile, workspace, and membership foundation migration enables RLS and uses ownership/membership policies.
+
+### Live environment verification attempt
+- Supabase project metadata reports `ACTIVE_HEALTHY` (Postgres 17).
+- Live table and migration listing calls timed out. Supabase issue checks report the database checks as unavailable because the project is currently hibernated. Therefore deployed schema and migration state remain unverified; no schema changes were applied.
+- No CI workflow runs were found for `feature/supabase-auth`. Runtime tests and frontend build remain unexecuted in this session.
+
+### Remaining completion blockers
+- Existing backend tests need migration to the Supabase Auth + persisted workspace model; old tests assume a local registration endpoint and in-memory state.
+- The app's other navigation panels still require end-to-end inspection and completion against the AIRE blueprint.
+- Persistent storage is still incomplete for integrations, workflows, execution logs, incidents, and some dashboard data.
+- Credential encryption/key management, durable audit behavior, and full RLS tests remain outstanding.
+- Full frontend/backend automated verification and live database verification remain outstanding.
+
+### Next action
+Inspect the AIRE blueprint and remaining feature panels, then implement the next complete vertical slice with tests and update this checkpoint only after the source changes are committed and re-fetched.
