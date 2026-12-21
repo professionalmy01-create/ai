@@ -41,3 +41,34 @@ Continue AIRE v1.5 on `feature/supabase-auth`, preserving the existing React + V
 - Dashboard membership checks: `30ff2da313db90a5dca7944757f0ee5c0bfa76de`
 - Workflow and execution-log RLS policies: `ed8c96d67d6c025ed99aa1a0d1635f24d094beb9`
 - Prior business membership-helper refactor: `9a5246f5058d2d1e65b4b7b80dde71c1ea5b67f0`
+
+## Continued work — 2026-12-21
+
+### Additional security and correctness changes
+- Added `require_business_in_workspace` to ensure integrations and workflows cannot be attached to a business from another workspace.
+- Removed outbound HTTP requests from integration connection tests. Live probes are disabled to respect the no-external-API boundary and prevent server-side request forgery (SSRF).
+- Disabled integration secret acceptance until server-side encryption and key management exist. The demo registry no longer retains raw secret values or claims credentials are present.
+- Workflow execution no longer reports placeholder action nodes as successful. Unsupported actions are logged as unsupported and the execution is marked failed.
+
+### Verification performed
+- Fetched the changed backend files from the target branch after commits to verify the repository contents.
+- Inspected existing backend tests and found they still assume the removed local registration endpoint and in-memory workspace/business creation. Integration tests also expect raw credentials to be accepted, and workflow tests expect placeholder actions to succeed.
+- GitHub Actions reports zero workflow runs for this branch; there is no CI result to rely on.
+- No local checkout or runtime is available in this session, so pytest, frontend build, and live Supabase checks have not been executed.
+
+### Latest commits
+- Business/workspace scope validation: `be2e212daba41544d51b91501b36cbe69afed6f0`
+- Integration SSRF and credential-storage hardening: `1f1675d2e45e7be200f2ca7195bcc6b28ee426f1`
+- Workflow execution honesty and business scope: `119b6c83e49714ff10149eb65647851b260481c6`
+
+### Release status
+AIRE v1.5 is **not complete**. Current work is still a partial backend foundation. Critical remaining gaps include:
+- Auth/workspace tests must be rewritten around real Supabase Auth and mocked/persisted database access.
+- Frontend auth, protected routes, app shell, projects/tasks, team invitations, file storage, and user-visible product flows still require inspection and implementation.
+- Integrations, workflows, incidents, dashboard data, and execution logs still rely on process memory in places and are not durable across restarts.
+- Database schema/migration deployment state and RLS behavior remain unverified.
+- No full test/build/production deployment verification has occurred.
+- External AI provider execution is intentionally not connected; use a controlled local/mock mode only until permitted.
+
+### Next action
+Continue by auditing the frontend routes/components and current migrations, then implement and test the M1 authentication/workspace flows end-to-end without merging or deploying.
