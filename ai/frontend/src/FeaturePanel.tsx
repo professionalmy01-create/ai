@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 type Workspace = { id: string; name: string };
 type Business = { id: string; name: string };
@@ -26,7 +26,7 @@ async function request<T>(url: string, token: string, init?: RequestInit): Promi
   return response.json() as Promise<T>;
 }
 
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+function Panel({ title, children }: { title: string; children: ReactNode }) {
   return <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
     <h3 className="mb-4 text-base font-semibold">{title}</h3>{children}
   </section>;
