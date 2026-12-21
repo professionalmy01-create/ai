@@ -134,13 +134,13 @@ export function ProjectsTasksPanel({ section, apiBase, token, workspace }: Props
     <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-base font-semibold">{section === "My Tasks" ? "Open tasks" : "Project tasks"}</h3>
-        {section === "Projects" && <select aria-label="Filter tasks by project" className={fieldClass + " max-w-xs"} value={filterProject} onChange={event => setFilterProject(event.target.value}>
+        {section === "Projects" && <select aria-label="Filter tasks by project" className={fieldClass + " max-w-xs"} value={filterProject} onChange={event => setFilterProject(event.target.value)}>
           <option value="all">All projects</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
         </select>}
       </div>
       {section === "Projects" && <form onSubmit={createTask} className="mb-5 grid gap-3 md:grid-cols-2">
         <input className={fieldClass} required maxLength={200} value={taskTitle} onChange={event => setTaskTitle(event.target.value)} placeholder="Task title" />
-        <select className={fieldClass} required value={taskProjectId} onChange={event => setTaskProjectId(event.target.value}>
+        <select className={fieldClass} required value={taskProjectId} onChange={event => setTaskProjectId(event.target.value)}>
           <option value="">Select project</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
         </select>
         <input className={fieldClass} value={taskDescription} onChange={event => setTaskDescription(event.target.value)} placeholder="Task description" />
