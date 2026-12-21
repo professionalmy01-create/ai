@@ -3,46 +3,41 @@
 Updated: 2026-12-21 (continued)
 
 ## Objective
-Continue AIRE v1.5 on `feature/supabase-auth`, preserving the existing React + Vite, FastAPI, and Supabase architecture.
+Continue AIRE v1.5 on `feature/supabase-auth`, preserving the existing React + Vite, FastAPI, and Supabase architecture. Avoid adding external API dependencies or integrations.
 
-## Completed in this checkpoint
-- Added a server-only Supabase service-role client factory in `backend/app/core/database.py`.
-- Added `SUPABASE_SERVICE_ROLE_KEY` backend configuration. It must never be exposed through frontend/VITE variables.
+## Completed
+- Added a server-only Supabase service-role client factory and backend configuration.
 - Replaced in-memory workspace list/create operations with Supabase persistence.
 - Replaced in-memory business list/create/configuration update operations with Supabase persistence.
-- Changed integrations and workflows workspace membership checks to read persisted Supabase memberships instead of the old in-memory membership list.
-- Documented the required backend service-role environment variable in `backend/.env.example`.
-- Centralized business API workspace membership checks on the shared database-backed helper in `backend/app/core/database.py`.
+- Centralized workspace membership checks for businesses, integrations, and workflows.
+- Updated reliability routes to use the shared database-backed workspace membership helper rather than the obsolete in-memory membership list.
+- Updated dashboard authorization to use the same database-backed membership helper.
+- Added explicit workspace-member RLS `USING` and `WITH CHECK` policies for workflows and workflow execution logs. This fixes the missing execution-log policy in migration 004.
+- Documented that the service-role key is backend-only and must not be exposed as a frontend/VITE variable.
 
 ## Important decisions
-- Keep all service-role operations on the FastAPI server.
-- Continue verifying the Supabase access token through Supabase Auth.
-- Verify workspace membership in the database before workspace-scoped API operations.
+- No new external API integrations or API dependencies are being introduced.
+- Keep service-role operations on the FastAPI server only.
+- Verify workspace membership in the database before workspace-scoped operations.
 - Do not claim production readiness until database connectivity, runtime configuration, and automated tests are verified.
+- Keep all work on `feature/supabase-auth`; do not merge or deploy without explicit authorization.
 
-## Blockers / pending
-- Supabase project metadata currently reports `ACTIVE_HEALTHY`, but a fresh verbose table inspection still timed out; live schema inspection remains blocked.
-- The deployment environment must have `SUPABASE_SERVICE_ROLE_KEY` configured securely. It is not committed and must not be placed in frontend environment variables.
-- Integrations, workflows, and other feature stores still contain in-memory data paths; their persistence is not yet complete.
-- Run backend tests, frontend build, and live API/RLS integration checks after database connectivity is restored.
+## Remaining issues
+- Supabase project metadata previously reported `ACTIVE_HEALTHY`, but live table inspection timed out. The deployed schema and migration state remain unverified.
+- Integrations, workflows, workflow logs, incidents, and dashboard metrics still have in-memory data paths. Authorization is now database-backed for the affected routes, but persistence is not complete.
+- Integration credentials must not be persisted in the current `encrypted_secret` field until real encryption and key management are implemented. The current name does not prove that values are encrypted.
+- Existing tests appear to assume a local registration flow, while the current auth route only exposes the authenticated `/me` endpoint. Tests need to be reconciled with Supabase Auth before relying on them.
+- Backend tests, frontend build, and live API/RLS checks have not been run in this environment.
 
 ## Next actions
-1. Restore/verify Supabase database connectivity and inspect actual deployed schema/migration state.
-2. Confirm backend service-role secret is configured securely.
-3. Complete persistent storage for integrations, workflows, logs, and remaining feature modules.
-4. Add/run tests for membership isolation, workspace creation, business CRUD, and auth.
-5. Run frontend and backend verification; then prepare a release PR only after checks pass.
+1. Inspect and reconcile the test suite with Supabase Auth.
+2. Add targeted tests for shared workspace-membership authorization and the risk-approval rules.
+3. Complete persistence for integrations, workflows, logs, incidents, and dashboard metrics only after deployed schema details are verified.
+4. Implement a secure server-side credential encryption/key-management design before storing integration secrets.
+5. Run backend and frontend verification when a local checkout/runtime is available.
 
-## Latest continuation
-- Verified the GitHub branch and Supabase project metadata are both accessible.
-- Verified `businesses.py` now uses the shared membership helper (commit `9a5246f5058d2d1e65b4b7b80dde71c1ea5b67f0`).
-- Did not attempt speculative integration/workflow persistence because deployed table columns and constraints could not be inspected while the database connection was timing out. Integration secrets also require a proper encryption/key-management design before persistent storage.
-
-## Latest changed files
-- `backend/app/core/config.py`
-- `backend/app/core/database.py`
-- `backend/app/api/workspaces.py`
-- `backend/app/api/businesses.py`
-- `backend/app/api/integrations.py`
-- `backend/app/api/workflows.py`
-- `backend/.env.example`
+## Latest commits
+- Reliability membership checks: `7fa2fbd1bf7ba7c4ec3d2dec5e3600238fddafa4`
+- Dashboard membership checks: `30ff2da313db90a5dca7944757f0ee5c0bfa76de`
+- Workflow and execution-log RLS policies: `ed8c96d67d6c025ed99aa1a0d1635f24d094beb9`
+- Prior business membership-helper refactor: `9a5246f5058d2d1e65b4b7b80dde71c1ea5b67f0`
