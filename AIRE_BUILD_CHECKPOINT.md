@@ -98,3 +98,8 @@ Continue by auditing the frontend routes/components and current migrations, then
 
 ### Next action
 Inspect the AIRE blueprint and remaining feature panels, then implement the next complete vertical slice with tests and update this checkpoint only after the source changes are committed and re-fetched.
+
+## Blueprint acceptance criteria confirmed
+The uploaded AIRE v1.5 blueprint is the acceptance source. Release requires real Supabase login; persistent organizations and invitations; collaborative projects/tasks/comments; secure file upload/access; persistent notifications; real permitted AI execution (or clearly controlled unavailable/provider mode); actual automation execution; security tests; and a working deployed configuration. UI-only placeholders do not count.
+
+Implementation order remains M1 authentication/workspace, M2 shell, M3 projects/tasks, M4 collaboration/knowledge, M5 AI foundation, M6 automation/integrations, then M7 verification. The current branch has only a partial M1 foundation and some early M6 backend scaffolding. Do not mark the release complete until every acceptance criterion is implemented and verified.
