@@ -18,7 +18,7 @@ export function LoginPage() {
   const destination = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? "/";
 
   if (loading) return <main className="min-h-screen grid place-items-center bg-slate-950 text-slate-300">Loading…</main>;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={destination} replace />;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
