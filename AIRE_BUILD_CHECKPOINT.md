@@ -263,3 +263,5 @@ Implement workspace member listing and invitation/role management, then add task
 - Original AIRE indigo design system: `4bbab33d81e9c3a5cfbc2d35c4605352b0e80c59`
 - Unavailable controls clarified: `ef8531ac7666bdb7ab931fea35974b385f6af3aa`
 - Hero and mobile workspace picker refinements: `17913d7f3ccd63477503a51d3a186a0ce8c2cb4c`
+
+- Additional light-theme contrast and panel refinements: `318902cc9ecc871a7b6e0042c9bcd9ae55cd4be7` (followed by selector correction).
