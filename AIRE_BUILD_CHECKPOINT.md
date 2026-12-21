@@ -142,3 +142,37 @@ Implementation order remains M1 authentication/workspace, M2 shell, M3 projects/
 
 ### Next action
 Implement the frontend project/task experience against the new endpoints, then add focused backend tests and continue the next blueprint milestone. Do not apply migrations, merge, or deploy without explicit approval.
+
+
+## Continuation checkpoint — frontend projects and tasks
+Updated: 2026-12-21
+
+### Completed
+- Added `ai/frontend/src/ProjectsTasksPanel.tsx`, a workspace-scoped UI connected to the existing persisted project/task API.
+- Added project creation and project listing.
+- Added task creation with project, description, priority, and due date.
+- Added open-task view and task status updates (to do, in progress, done).
+- Added project filtering and visible request/error/success feedback.
+- Added Projects and My Tasks to the app navigation and wired them to the new panel.
+- Kept all requests authenticated with the current Supabase access token and scoped by selected workspace.
+
+### Commits
+- Initial Projects/Tasks panel: `e5105e0a7a07d2f30baee24f8bd321397e00ad14`
+- Fixed select handlers: `852cf398461633acf7a9d9be99d217fd94c91b70`
+- Connected navigation: `7646eaeb98ad028bb3d77ad988a3645b78550541`
+
+### Verification
+- Re-fetched both changed frontend files from `feature/supabase-auth`.
+- Confirmed the panel export exists, the select-handler syntax corrections are present, and App navigation includes and routes Projects/My Tasks to the new component.
+- No local Node/TypeScript runtime is available in this session; frontend build and type-check are not verified.
+- Backend API and migration are present on the branch, but live Supabase migration status is still unknown. Migration 006 has not been applied to the live project.
+
+### Remaining
+- Project/task comments and checklists are not implemented.
+- Task assignment UI and member picker are not implemented.
+- Tests for project/task endpoints and frontend interactions are still needed.
+- M4 team invitations, secure document storage, notifications and activity remain incomplete.
+- M5 AI workspace, M6 durable automations/integrations, and M7 full verification remain incomplete.
+
+### Next action
+Continue the blueprint with project/task collaboration: comments and checklists, then team invitations and workspace member management. Keep work on the feature branch; do not apply live migrations, merge, or deploy without explicit approval.
