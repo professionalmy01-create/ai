@@ -54,3 +54,39 @@ class TaskResponse(BaseModel):
     due_date: date | None = None
     created_by: str
     created_at: str
+
+
+class TaskCommentCreateRequest(BaseModel):
+    workspace_id: str
+    body: str = Field(min_length=1, max_length=5000)
+
+
+class TaskCommentResponse(BaseModel):
+    id: str
+    workspace_id: str
+    task_id: str
+    author_id: str
+    body: str
+    created_at: str
+
+
+class ChecklistItemCreateRequest(BaseModel):
+    workspace_id: str
+    title: str = Field(min_length=1, max_length=240)
+
+
+class ChecklistItemUpdateRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=240)
+    is_completed: bool | None = None
+    position: int | None = Field(default=None, ge=0)
+
+
+class ChecklistItemResponse(BaseModel):
+    id: str
+    workspace_id: str
+    task_id: str
+    title: str
+    is_completed: bool = False
+    position: int = 0
+    created_by: str
+    created_at: str
