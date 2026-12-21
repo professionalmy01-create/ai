@@ -1,0 +1,116 @@
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from app.api.deps import get_current_user
+from app.core.database import get_supabase_admin, require_workspace_membership
+from app.models.auth import UserProfile
+from app.models.projects import (
+    ProjectCreateRequest, ProjectResponse, TaskCreateRequest,
+    TaskResponse, TaskUpdateRequest,
+)
+
+router = APIRouter()
+
+
+@router.get("/projects", response_model=list[ProjectResponse])
+def list_projects(
+    workspace_id: str = Query(...),
+    current_user: UserProfile = Depends(get_current_user),
+):
+    require_workspace_membership(workspace_id, current_user.id)
+    try:
+        rows = (get_supabase_admin().table("projects").select("*")
+                .eq("workspace_id", workspace_id).order("created_at", desc=True)
+                .execute().data or [])
+        return rows
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not load projects.") from exc
+
+
+@router.post("/projects", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
+def create_project(
+    payload: ProjectCreateRequest,
+    current_user: UserProfile = Depends(get_current_user),
+):
+    require_workspace_membership(payload.workspace_id, current_user.id)
+    try:
+        rows = (get_supabase_admin().table("projects").insert({
+            "workspace_id": payload.workspace_id,
+            "name": payload.name.strip(),
+            "description": payload.description,
+            "created_by": current_user.id,
+        }).execute().data or [])
+        if not rows:
+            raise RuntimeError("Project insert returned no record")
+        return rows[0]
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not create project.") from exc
+
+
+@router.get("/tasks", response_model=list[TaskResponse])
+def list_tasks(
+    workspace_id: str = Query(...),
+    project_id: str | None = Query(default=None),
+    current_user: UserProfile = Depends(get_current_user),
+):
+    require_workspace_membership(workspace_id, current_user.id)
+    try:
+        query = (get_supabase_admin().table("tasks").select("*")
+                 .eq("workspace_id", workspace_id))
+        if project_id:
+            query = query.eq("project_id", project_id)
+        return query.order("created_at", desc=True).execute().data or []
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not load tasks.") from exc
+
+
+@router.post("/tasks", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
+def create_task(
+    payload: TaskCreateRequest,
+    current_user: UserProfile = Depends(get_current_user),
+):
+    require_workspace_membership(payload.workspace_id, current_user.id)
+    db = get_supabase_admin()
+    try:
+        project = (db.table("projects").select("id,workspace_id")
+                   .eq("id", payload.project_id).eq("workspace_id", payload.workspace_id)
+                   .limit(1).execute().data or [])
+        if not project:
+            raise HTTPException(status_code=404, detail="Project not found in this workspace.")
+        if payload.assignee_id:
+            require_workspace_membership(payload.workspace_id, payload.assignee_id)
+        record = payload.model_dump(mode="json")
+        record.update({"title": payload.title.strip(), "created_by": current_user.id})
+        rows = db.table("tasks").insert(record).execute().data or []
+        if not rows:
+            raise RuntimeError("Task insert returned no record")
+        return rows[0]
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not create task.") from exc
+
+
+@router.patch("/tasks/{task_id}", response_model=TaskResponse)
+def update_task(
+    task_id: str,
+    payload: TaskUpdateRequest,
+    workspace_id: str = Query(...),
+    current_user: UserProfile = Depends(get_current_user),
+):
+    require_workspace_membership(workspace_id, current_user.id)
+    changes = payload.model_dump(exclude_unset=True, mode="json")
+    if not changes:
+        raise HTTPException(status_code=422, detail="Provide at least one task field to update.")
+    if "assignee_id" in changes and changes["assignee_id"]:
+        require_workspace_membership(workspace_id, changes["assignee_id"])
+    try:
+        rows = (get_supabase_admin().table("tasks").update(changes)
+                .eq("id", task_id).eq("workspace_id", workspace_id)
+                .execute().data or [])
+        if not rows:
+            raise HTTPException(status_code=404, detail="Task not found in this workspace.")
+        return rows[0]
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not update task.") from exc
