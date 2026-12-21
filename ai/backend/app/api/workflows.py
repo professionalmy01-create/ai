@@ -1,10 +1,11 @@
 from datetime import datetime, timezone
 import uuid
 from typing import Any, Dict, List
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.deps import _LOCAL_WORKFLOWS, _LOCAL_WORKFLOW_LOGS, get_current_user
-from app.core.database import require_workspace_membership
+from app.core.database import require_business_in_workspace, require_workspace_membership
 from app.models.auth import UserProfile
 from app.models.workflow import (
     WorkflowCondition,
@@ -15,7 +16,6 @@ from app.models.workflow import (
 )
 
 router = APIRouter()
-
 
 
 def _evaluate_condition(cond: WorkflowCondition, payload: Dict[str, Any]) -> bool:
@@ -41,9 +41,9 @@ def list_workflows(
 ):
     require_workspace_membership(workspace_id, current_user.id)
     return [
-        WorkflowResponse(**w)
-        for w in _LOCAL_WORKFLOWS.values()
-        if w["workspace_id"] == workspace_id
+        WorkflowResponse(**workflow)
+        for workflow in _LOCAL_WORKFLOWS.values()
+        if workflow["workspace_id"] == workspace_id
     ]
 
 
@@ -53,19 +53,21 @@ def create_workflow(
     current_user: UserProfile = Depends(get_current_user),
 ):
     require_workspace_membership(payload.workspace_id, current_user.id)
-    wf_id = str(uuid.uuid4())
+    require_business_in_workspace(payload.business_id, payload.workspace_id)
+
+    workflow_id = str(uuid.uuid4())
     record = {
-        "id": wf_id,
+        "id": workflow_id,
         "workspace_id": payload.workspace_id,
         "business_id": payload.business_id,
         "name": payload.name,
         "version": 1,
         "trigger_type": payload.trigger_type,
-        "nodes": [n.model_dump() for n in payload.nodes],
+        "nodes": [node.model_dump() for node in payload.nodes],
         "is_active": True,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
-    _LOCAL_WORKFLOWS[wf_id] = record
+    _LOCAL_WORKFLOWS[workflow_id] = record
     return WorkflowResponse(**record)
 
 
@@ -75,29 +77,39 @@ def execute_workflow(
     body: WorkflowExecuteRequest,
     current_user: UserProfile = Depends(get_current_user),
 ):
-    wf = _LOCAL_WORKFLOWS.get(workflow_id)
-    if not wf:
+    workflow = _LOCAL_WORKFLOWS.get(workflow_id)
+    if not workflow:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow not found.")
-    require_workspace_membership(wf["workspace_id"], current_user.id)
+    require_workspace_membership(workflow["workspace_id"], current_user.id)
 
     steps_executed: List[Dict[str, Any]] = []
     overall_status = "succeeded"
 
-    for node in wf["nodes"]:
+    for node in workflow["nodes"]:
         if node["node_type"] == "condition" and node.get("condition"):
-            cond = WorkflowCondition(**node["condition"])
-            passed = _evaluate_condition(cond, body.payload)
+            condition = WorkflowCondition(**node["condition"])
+            passed = _evaluate_condition(condition, body.payload)
             steps_executed.append({"node_id": node["id"], "type": "condition", "passed": passed})
             if not passed:
                 overall_status = "skipped"
                 break
+        elif node["node_type"] == "trigger":
+            steps_executed.append({"node_id": node["id"], "type": "trigger", "status": "accepted"})
         else:
-            steps_executed.append({"node_id": node["id"], "type": node["node_type"], "status": "ok"})
+            # Do not report placeholder action nodes as successful executions.
+            steps_executed.append({
+                "node_id": node["id"],
+                "type": node["node_type"],
+                "status": "unsupported",
+                "message": "Action execution is not implemented in this release.",
+            })
+            overall_status = "failed"
+            break
 
     log_record = {
         "id": str(uuid.uuid4()),
         "workflow_id": workflow_id,
-        "workspace_id": wf["workspace_id"],
+        "workspace_id": workflow["workspace_id"],
         "status": overall_status,
         "steps_executed": steps_executed,
         "executed_at": datetime.now(timezone.utc).isoformat(),
@@ -111,10 +123,10 @@ def get_workflow_logs(
     workflow_id: str,
     current_user: UserProfile = Depends(get_current_user),
 ):
-    wf = _LOCAL_WORKFLOWS.get(workflow_id)
-    if not wf:
+    workflow = _LOCAL_WORKFLOWS.get(workflow_id)
+    if not workflow:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow not found.")
-    require_workspace_membership(wf["workspace_id"], current_user.id)
+    require_workspace_membership(workflow["workspace_id"], current_user.id)
     return [
         WorkflowExecutionLog(**log)
         for log in _LOCAL_WORKFLOW_LOGS
