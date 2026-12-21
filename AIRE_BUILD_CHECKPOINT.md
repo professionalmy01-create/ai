@@ -103,3 +103,42 @@ Inspect the AIRE blueprint and remaining feature panels, then implement the next
 The uploaded AIRE v1.5 blueprint is the acceptance source. Release requires real Supabase login; persistent organizations and invitations; collaborative projects/tasks/comments; secure file upload/access; persistent notifications; real permitted AI execution (or clearly controlled unavailable/provider mode); actual automation execution; security tests; and a working deployed configuration. UI-only placeholders do not count.
 
 Implementation order remains M1 authentication/workspace, M2 shell, M3 projects/tasks, M4 collaboration/knowledge, M5 AI foundation, M6 automation/integrations, then M7 verification. The current branch has only a partial M1 foundation and some early M6 backend scaffolding. Do not mark the release complete until every acceptance criterion is implemented and verified.
+
+
+## Continuation checkpoint — projects and tasks vertical slice
+
+### Completed in this session
+- Audited the current app shell and confirmed it is still business/integration-oriented rather than the collaboration-first product described by the AIRE v1.5 blueprint.
+- Added `ai/supabase/migrations/006_projects_tasks.sql`:
+  - durable workspace-scoped projects and tasks
+  - status and priority constraints
+  - workspace membership RLS
+  - task/project workspace consistency and assignee membership checks
+- Added `ai/backend/app/models/projects.py` with typed request/response models.
+- Added `ai/backend/app/api/projects.py`:
+  - list and create projects
+  - list and create tasks
+  - update task status, priority, assignee, and due date
+  - explicit workspace membership checks and project/assignee scope validation
+- Registered the projects/tasks router in FastAPI.
+
+### Commits
+- Migration 006: `55c9a88cc9a4e07897d6de4380c638c27ac5f341`
+- Project/task models: `e4bd5be7804014bbb05fb196161e04396a908ec7`
+- Project/task API: `0537b1d2e0fbce77c67eea2a74932e924fb40a19`
+- FastAPI router registration: `77679afca169e8fab2380595cf3c7cefd44b7745`
+
+### Verification and limitations
+- Source files were fetched from the feature branch before/after edits where applicable; GitHub accepted all four commits.
+- Runtime tests, type checks, and API integration tests have not been run because no local repository/runtime is available in this session.
+- Migration 006 is committed to the branch only; it has **not** been applied to the live Supabase database. Existing database migration state is still unverified.
+- The new APIs are backend foundations; the frontend still needs project/task views and user-flow integration.
+
+### Pending
+- Add backend tests for project/task membership isolation, invalid project IDs, invalid assignees, and task updates.
+- Implement frontend project/task screens and workspace-scoped data loading.
+- Continue M4 collaboration and knowledge: invitations, comments, files, notifications and activity.
+- Complete persistent automation/integration behavior, AI foundation, and full release verification.
+
+### Next action
+Implement the frontend project/task experience against the new endpoints, then add focused backend tests and continue the next blueprint milestone. Do not apply migrations, merge, or deploy without explicit approval.
