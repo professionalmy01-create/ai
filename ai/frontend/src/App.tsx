@@ -4,9 +4,12 @@ import { useAuth } from "./auth/AuthContext";
 import { LoginPage } from "./auth/LoginPage";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { FeaturePanel } from "./FeaturePanel";
+import { ProjectsTasksPanel } from "./ProjectsTasksPanel";
 
 type NavItem =
   | "Overview"
+  | "Projects"
+  | "My Tasks"
   | "My Businesses"
   | "Create Business"
   | "Business Templates"
@@ -21,6 +24,8 @@ type NavItem =
 
 const NAV_ITEMS: NavItem[] = [
   "Overview",
+  "Projects",
+  "My Tasks",
   "My Businesses",
   "Create Business",
   "Business Templates",
@@ -362,7 +367,16 @@ function Dashboard() {
           </section>
         )}
 
-        {activeNav !== "My Businesses" && activeNav !== "Create Business" && activeNav !== "Business Templates" && activeNav !== "Overview" && (
+        {(activeNav === "Projects" || activeNav === "My Tasks") && (
+          <ProjectsTasksPanel
+            section={activeNav}
+            apiBase={apiBase}
+            token={token ?? ""}
+            workspace={workspaces.find((ws) => ws.id === selectedWorkspaceId)}
+          />
+        )}
+
+        {activeNav !== "Projects" && activeNav !== "My Tasks" && activeNav !== "My Businesses" && activeNav !== "Create Business" && activeNav !== "Business Templates" && activeNav !== "Overview" && (
           <FeaturePanel
             section={activeNav}
             apiBase={apiBase}
