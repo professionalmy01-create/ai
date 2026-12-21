@@ -50,11 +50,7 @@ drop policy if exists memberships_select_own on public.workspace_memberships;
 create policy memberships_select_own on public.workspace_memberships
     for select to authenticated using (user_id = (select auth.uid()));
 
-drop policy if exists memberships_insert_self on public.workspace_memberships;
-create policy memberships_insert_self on public.workspace_memberships
-    for insert to authenticated
-    with check (user_id = (select auth.uid()) and role = 'owner');
-
+-- Membership creation is server-controlled. No direct client INSERT policy is granted.
 drop policy if exists workspaces_select_member on public.workspaces;
 create policy workspaces_select_member on public.workspaces
     for select to authenticated
@@ -73,3 +69,29 @@ create policy workspaces_insert_creator on public.workspaces
 
 -- Workspace membership is intentionally self-readable in this first release.
 -- Administrative membership management will be added with the invitation flow.
+
+create or replace function public.handle_new_user_profile()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    insert into public.profiles (id, email, full_name)
+    values (
+        new.id,
+        new.email,
+        coalesce(new.raw_user_meta_data ->> 'full_name', '')
+    )
+    on conflict (id) do update
+      set email = excluded.email;
+    return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created_profile on auth.users;
+create trigger on_auth_user_created_profile
+    after insert on auth.users
+    for each row execute function public.handle_new_user_profile();
+
+revoke all on function public.handle_new_user_profile() from public, anon, authenticated;
