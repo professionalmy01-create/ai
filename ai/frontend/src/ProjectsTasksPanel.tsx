@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import React, { useCallback, useEffect, useState, type FormEvent } from "react";
+import { TaskCollaborationPanel } from "./TaskCollaborationPanel";
 
 type Workspace = { id: string; name: string };
 type Project = {
@@ -39,6 +40,7 @@ export function ProjectsTasksPanel({ section, apiBase, token, workspace }: Props
   const [taskPriority, setTaskPriority] = useState<Task["priority"]>("medium");
   const [taskDueDate, setTaskDueDate] = useState("");
   const [filterProject, setFilterProject] = useState("all");
+  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -153,12 +155,19 @@ export function ProjectsTasksPanel({ section, apiBase, token, workspace }: Props
         <button className={buttonClass} disabled={busy || !projects.length || !taskTitle.trim()}>Add task</button>
       </form>}
       {visibleTasks.length === 0 ? <p className="text-sm text-slate-400">No tasks to show.</p> :
-        <div className="space-y-2">{visibleTasks.map(task => <article key={task.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 p-3">
+        <div className="space-y-2">{visibleTasks.map(task => <React.Fragment key={task.id}><article className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 p-3">
           <div className="min-w-0"><p className="text-sm font-medium">{task.title}</p><p className="mt-1 text-xs text-slate-500">{projects.find(project => project.id === task.project_id)?.name ?? "Project"} · {task.priority}{task.due_date ? ` · Due ${task.due_date}` : ""}</p>{task.description && <p className="mt-1 text-xs text-slate-400">{task.description}</p>}</div>
-          <select aria-label={`Status for ${task.title}`} disabled={busy} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs" value={task.status} onChange={event => void updateTask(task, event.target.value as Task["status"])}>
-            <option value="todo">To do</option><option value="in_progress">In progress</option><option value="done">Done</option>
-          </select>
-        </article>)}</div>}
+          <div className="flex items-center gap-2">
+            <select aria-label={`Status for ${task.title}`} disabled={busy} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs" value={task.status} onChange={event => void updateTask(task, event.target.value as Task["status"])}>
+              <option value="todo">To do</option><option value="in_progress">In progress</option><option value="done">Done</option>
+            </select>
+            <button type="button" onClick={() => setExpandedTaskId(current => current === task.id ? null : task.id)} className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300">
+              {expandedTaskId === task.id ? "Hide details" : "Comments & checklist"}
+            </button>
+          </div>
+        </article>
+        {expandedTaskId === task.id && <TaskCollaborationPanel apiBase={apiBase} token={token} workspaceId={workspaceId} taskId={task.id} />}
+      </React.Fragment>)}</div>}
     </section>
   </div>;
 }
