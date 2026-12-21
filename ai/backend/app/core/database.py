@@ -6,6 +6,24 @@ from supabase import Client, create_client
 
 from app.core.config import get_settings
 
+def require_workspace_membership(workspace_id: str, user_id: str) -> None:
+    """Check membership against the persistent database, never process memory."""
+    db = get_supabase_admin()
+    try:
+        rows = (
+            db.table("workspace_memberships")
+            .select("workspace_id")
+            .eq("workspace_id", workspace_id)
+            .eq("user_id", user_id)
+            .limit(1)
+            .execute()
+            .data
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not verify workspace membership.") from exc
+    if not rows:
+        raise HTTPException(status_code=403, detail="Access denied: you are not a member of this workspace.")
+
 
 @lru_cache(maxsize=1)
 def get_supabase() -> Optional[Client]:
