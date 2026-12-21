@@ -6,6 +6,7 @@ from supabase import Client, create_client
 
 from app.core.config import get_settings
 
+
 def require_workspace_membership(workspace_id: str, user_id: str) -> None:
     """Check membership against the persistent database, never process memory."""
     db = get_supabase_admin()
@@ -23,6 +24,26 @@ def require_workspace_membership(workspace_id: str, user_id: str) -> None:
         raise HTTPException(status_code=503, detail="Could not verify workspace membership.") from exc
     if not rows:
         raise HTTPException(status_code=403, detail="Access denied: you are not a member of this workspace.")
+
+
+def require_business_in_workspace(business_id: str, workspace_id: str) -> dict:
+    """Return a business only when it belongs to the supplied workspace."""
+    db = get_supabase_admin()
+    try:
+        rows = (
+            db.table("businesses")
+            .select("id,workspace_id")
+            .eq("id", business_id)
+            .eq("workspace_id", workspace_id)
+            .limit(1)
+            .execute()
+            .data or []
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not verify business ownership.") from exc
+    if not rows:
+        raise HTTPException(status_code=404, detail="Business not found in this workspace.")
+    return rows[0]
 
 
 @lru_cache(maxsize=1)
