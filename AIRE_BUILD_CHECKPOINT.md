@@ -176,3 +176,46 @@ Updated: 2026-12-21
 
 ### Next action
 Continue the blueprint with project/task collaboration: comments and checklists, then team invitations and workspace member management. Keep work on the feature branch; do not apply live migrations, merge, or deploy without explicit approval.
+
+
+## Continuation checkpoint — task collaboration
+Updated: 2026-12-21
+
+### Completed
+- Added Pydantic request/response models for task comments and checklist items.
+- Added authenticated, workspace-membership-checked API endpoints:
+  - list/create task comments
+  - list/create checklist items
+  - update checklist item title/completion/position
+  - delete checklist item
+- Every operation verifies the task belongs to the supplied workspace before reading or writing.
+- Added migration `007_task_collaboration.sql`:
+  - durable task_comments and task_checklist_items tables
+  - composite task/workspace foreign keys to prevent cross-workspace references
+  - indexes and RLS policies scoped to workspace membership
+- Added frontend TaskCollaborationPanel with comments and checklist controls.
+- Wired expandable Comments & checklist details into each task in ProjectsTasksPanel.
+- Kept migration unapplied to live Supabase; no deployment or merge.
+
+### Commits
+- Models: `b1d98b0d502034d1d49f311ce4de991cecfdc65b`
+- API routes: `53961d1ec340b50c96f8d05f6cb0178addb811b5`
+- Migration: `b677e1ce86e7a04724be9720d4220e4552a5bc86`
+- Checklist delete response fix: `adc84ee267ef9abe6767f116391e1092b1eb062f`
+- Frontend collaboration component: `b27f147a1f4ab9846f36da706690e5cd5a786b15`
+- Frontend wiring: `6e0c625e57bf723ba1cad163883371ce9b08c244`
+
+### Verification
+- Re-fetched all five changed source/migration files from the target branch.
+- Confirmed model types, task comment/checklist route strings, frontend component wiring, and composite migration foreign keys are present.
+- No local Python/Node runtime test was executed; syntax, type-check, test suite and runtime behavior remain unverified.
+- Live database migration status remains unknown. Migrations 006 and 007 have not been applied to the live Supabase project.
+
+### Remaining
+- Task assignment UI/member picker still needs a workspace member API and UI.
+- Team invitations and role-based member management remain incomplete.
+- Comment author display currently uses author ID; profile-name hydration is pending.
+- Notifications/activity, file storage/knowledge base, AI assistant, durable automations/integrations, and production verification remain incomplete.
+
+### Next action
+Implement workspace member listing and invitation/role management, then add task assignee selection from verified workspace members. Continue on `feature/supabase-auth`; do not apply live migrations, merge, or deploy without explicit approval.
