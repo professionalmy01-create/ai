@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import { LoginPage } from "./auth/LoginPage";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
+import { FeaturePanel } from "./FeaturePanel";
 
 type NavItem =
   | "Overview"
@@ -359,6 +360,16 @@ function Dashboard() {
               </button>
             </form>
           </section>
+        )}
+
+        {activeNav !== "My Businesses" && activeNav !== "Create Business" && activeNav !== "Business Templates" && activeNav !== "Overview" && (
+          <FeaturePanel
+            section={activeNav}
+            apiBase={apiBase}
+            token={token ?? ""}
+            workspace={workspaces.find((ws) => ws.id === selectedWorkspaceId)}
+            businesses={businesses}
+          />
         )}
 
         {activeNav === "My Businesses" && (
