@@ -219,3 +219,47 @@ Updated: 2026-12-21
 
 ### Next action
 Implement workspace member listing and invitation/role management, then add task assignee selection from verified workspace members. Continue on `feature/supabase-auth`; do not apply live migrations, merge, or deploy without explicit approval.
+
+
+## Original AIRE frontend design implementation — 2026-12-21
+
+### Approved design preferences
+- Product identity: Original AIRE (distinctive all-in-one AI workspace, not a clone of another product).
+- Accent: electric indigo.
+- Density: balanced.
+- Default theme: dark, with a light theme option.
+
+### Implemented on `feature/supabase-auth`
+- Replaced the business-automation-first app navigation with grouped Workspace, AI & Knowledge, and Manage sections:
+  - Home, My Tasks, Projects, Team
+  - AI Assistant, Knowledge Base, Automations
+  - Integrations, Activity, Settings, Business tools
+- Introduced a new AIRE brand treatment, workspace switcher, top bar, responsive sidebar/navigation, account area, and theme control.
+- Reworked Home into a workspace overview with project/task counts and shortcuts to core areas.
+- Added clear roadmap/availability states for Team, Knowledge Base, and Activity instead of presenting unimplemented workflows as functional.
+- Added an AI Assistant landing experience that explicitly states provider execution is not configured and does not send prompts.
+- Preserved existing ProjectsTasksPanel and its task collaboration integration.
+- Preserved existing workspace creation/selection, business configuration/template tools, integration demo tools, and deterministic workflow surfaces under the redesigned navigation.
+- Added design tokens and responsive styling in `ai/frontend/src/index.css`.
+- Disabled the unimplemented global search and notification controls with explanatory labels to avoid implying they are operational.
+- Kept workspace switching accessible in the mobile layout.
+
+### Verification and limitations
+- GitHub accepted the frontend changes on the feature branch and the changed files were fetched again to confirm their contents.
+- Static source inspection only. No local checkout/runtime is available in this session, so TypeScript compilation, lint, browser rendering, responsive visual QA, and interaction tests have not been run.
+- The Home project/task counts use the existing authenticated workspace-scoped API endpoints. No new external API dependency or provider integration was added.
+- AI Assistant, Team, Knowledge Base, Activity, global search, and notifications are clearly marked as not yet functional rather than represented as complete.
+- No Supabase migration, merge, or deployment was performed.
+
+### Next design/implementation work
+1. Run `npm run build` and `npm run lint` in a local checkout and fix any issues.
+2. Visually test desktop/tablet/mobile layouts and both themes.
+3. Implement Team membership/invitations and Knowledge Base as real persisted features before removing their roadmap states.
+4. Implement the AI assistant only after an approved provider/runtime plan is available; keep workspace permissions enforced.
+5. Add real persistent notification/activity data and functional global search.
+
+### Latest design commits
+- App shell and workspace experience: `3523eb49d25b5b26b4c1e4d686881e645f0bc702`
+- Original AIRE indigo design system: `4bbab33d81e9c3a5cfbc2d35c4605352b0e80c59`
+- Unavailable controls clarified: `ef8531ac7666bdb7ab931fea35974b385f6af3aa`
+- Hero and mobile workspace picker refinements: `17913d7f3ccd63477503a51d3a186a0ce8c2cb4c`
