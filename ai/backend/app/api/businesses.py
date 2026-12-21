@@ -3,7 +3,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.deps import get_current_user
-from app.core.database import get_supabase_admin
+from app.core.database import get_supabase_admin, require_workspace_membership
 from app.core.templates import get_template
 from app.models.auth import UserProfile
 from app.models.business import (
@@ -16,23 +16,6 @@ from app.models.business import (
 router = APIRouter()
 
 
-def _require_workspace_membership(workspace_id: str, user_id: str) -> None:
-    db = get_supabase_admin()
-    try:
-        membership = (
-            db.table("workspace_memberships")
-            .select("workspace_id")
-            .eq("workspace_id", workspace_id)
-            .eq("user_id", user_id)
-            .limit(1)
-            .execute()
-            .data
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail="Could not verify workspace membership.") from exc
-    if not membership:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied: you are not a member of this workspace.")
-
 
 def _to_response(row: dict) -> BusinessResponse:
     return BusinessResponse(**row)
@@ -43,7 +26,7 @@ def list_businesses(
     workspace_id: str = Query(..., description="Workspace ID to filter businesses"),
     current_user: UserProfile = Depends(get_current_user),
 ):
-    _require_workspace_membership(workspace_id, current_user.id)
+    require_workspace_membership(workspace_id, current_user.id)
     try:
         rows = (
             get_supabase_admin().table("businesses")
@@ -65,7 +48,7 @@ def create_business(
     payload: BusinessCreateRequest,
     current_user: UserProfile = Depends(get_current_user),
 ):
-    _require_workspace_membership(payload.workspace_id, current_user.id)
+    require_workspace_membership(payload.workspace_id, current_user.id)
     config = payload.configuration
     objectives = list(payload.objectives)
 
@@ -117,7 +100,7 @@ def update_business_configuration(
         rows = db.table("businesses").select("*").eq("id", business_id).limit(1).execute().data or []
         if not rows:
             raise HTTPException(status_code=404, detail="Business not found.")
-        _require_workspace_membership(rows[0]["workspace_id"], current_user.id)
+        require_workspace_membership(rows[0]["workspace_id"], current_user.id)
         updated = (
             db.table("businesses")
             .update({"configuration": payload.configuration.model_dump(mode="json")})
