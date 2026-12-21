@@ -3,12 +3,8 @@ import uuid
 from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.deps import (
-    _LOCAL_MEMBERSHIPS,
-    _LOCAL_WORKFLOWS,
-    _LOCAL_WORKFLOW_LOGS,
-    get_current_user,
-)
+from app.api.deps import _LOCAL_WORKFLOWS, _LOCAL_WORKFLOW_LOGS, get_current_user
+from app.core.database import require_workspace_membership
 from app.models.auth import UserProfile
 from app.models.workflow import (
     WorkflowCondition,
@@ -20,16 +16,6 @@ from app.models.workflow import (
 
 router = APIRouter()
 
-
-def _require_workspace_membership(workspace_id: str, user_id: str) -> None:
-    if not any(
-        m["workspace_id"] == workspace_id and m["user_id"] == user_id
-        for m in _LOCAL_MEMBERSHIPS
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access denied: you are not a member of this workspace.",
-        )
 
 
 def _evaluate_condition(cond: WorkflowCondition, payload: Dict[str, Any]) -> bool:
@@ -53,7 +39,7 @@ def list_workflows(
     workspace_id: str = Query(...),
     current_user: UserProfile = Depends(get_current_user),
 ):
-    _require_workspace_membership(workspace_id, current_user.id)
+    require_workspace_membership(workspace_id, current_user.id)
     return [
         WorkflowResponse(**w)
         for w in _LOCAL_WORKFLOWS.values()
@@ -66,7 +52,7 @@ def create_workflow(
     payload: WorkflowCreateRequest,
     current_user: UserProfile = Depends(get_current_user),
 ):
-    _require_workspace_membership(payload.workspace_id, current_user.id)
+    require_workspace_membership(payload.workspace_id, current_user.id)
     wf_id = str(uuid.uuid4())
     record = {
         "id": wf_id,
@@ -92,7 +78,7 @@ def execute_workflow(
     wf = _LOCAL_WORKFLOWS.get(workflow_id)
     if not wf:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow not found.")
-    _require_workspace_membership(wf["workspace_id"], current_user.id)
+    require_workspace_membership(wf["workspace_id"], current_user.id)
 
     steps_executed: List[Dict[str, Any]] = []
     overall_status = "succeeded"
@@ -128,7 +114,7 @@ def get_workflow_logs(
     wf = _LOCAL_WORKFLOWS.get(workflow_id)
     if not wf:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow not found.")
-    _require_workspace_membership(wf["workspace_id"], current_user.id)
+    require_workspace_membership(wf["workspace_id"], current_user.id)
     return [
         WorkflowExecutionLog(**log)
         for log in _LOCAL_WORKFLOW_LOGS
