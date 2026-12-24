@@ -46,6 +46,31 @@ def require_business_in_workspace(business_id: str, workspace_id: str) -> dict:
     return rows[0]
 
 
+def _require_collaboration_item_manager(
+    db: Client, workspace_id: str, user_id: str, created_by: str
+) -> None:
+    """Allow the record creator or a workspace owner/admin to change it."""
+    if created_by == user_id:
+        return
+    try:
+        rows = (
+            db.table("workspace_memberships")
+            .select("role")
+            .eq("workspace_id", workspace_id)
+            .eq("user_id", user_id)
+            .limit(1)
+            .execute()
+            .data or []
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not verify workspace role.") from exc
+    if not rows or rows[0].get("role") not in ("owner", "admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the creator or a workspace owner/admin can change this item.",
+        )
+
+
 @lru_cache(maxsize=1)
 def get_supabase() -> Optional[Client]:
     """Public-key client for non-privileged operations."""
