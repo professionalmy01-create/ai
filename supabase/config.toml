@@ -1,0 +1,64 @@
+project_id = "aire"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000", "http://localhost:3000/reset-password"]
+jwt_expiry = 3600
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+[functions.integration-test]
+verify_jwt = true
+
+[functions.site-scan]
+verify_jwt = true
+
+[functions.save-credential]
+verify_jwt = true
+
+[functions.call-integration]
+verify_jwt = true
+
+[functions.workflow-run]
+verify_jwt = true
+
+[functions.recover-incident]
+verify_jwt = true
+
+[functions.verify-outcome]
+verify_jwt = true
+
+[functions.seed-sandbox]
+verify_jwt = true
+
+[functions.website-audit]
+verify_jwt = true
+
+[functions.fix-execute]
+verify_jwt = true
+
+[functions.fix-verify]
+verify_jwt = true
+
+# Incoming provider webhooks authenticate with an HMAC signature, not a JWT.
+[functions.webhook-receive]
+verify_jwt = false
