@@ -4,7 +4,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.deps import _LOCAL_WORKFLOWS, _LOCAL_WORKFLOW_LOGS, get_current_user
+from app.api.deps import _LOCAL_INTEGRATIONS, _LOCAL_WORKFLOWS, _LOCAL_WORKFLOW_LOGS, get_current_user
 from app.core.database import require_business_in_workspace, require_workspace_membership
 from app.models.auth import UserProfile
 from app.models.workflow import (
@@ -54,6 +54,18 @@ def create_workflow(
 ):
     require_workspace_membership(payload.workspace_id, current_user.id)
     require_business_in_workspace(payload.business_id, payload.workspace_id)
+
+    # Integration references are optional, but any supplied reference must
+    # resolve to an integration owned by the same workspace.
+    for node in payload.nodes:
+        if not node.integration_id:
+            continue
+        integration = _LOCAL_INTEGRATIONS.get(node.integration_id)
+        if not integration or integration["workspace_id"] != payload.workspace_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Integration not found in this workspace.",
+            )
 
     workflow_id = str(uuid.uuid4())
     record = {
