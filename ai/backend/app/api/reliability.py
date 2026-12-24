@@ -3,7 +3,8 @@ import uuid
 from typing import List, Tuple
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.deps import _LOCAL_INCIDENTS, _LOCAL_MEMBERSHIPS, get_current_user
+from app.api.deps import _LOCAL_INCIDENTS, get_current_user
+from app.core.database import require_workspace_membership
 from app.models.auth import UserProfile
 from app.models.reliability import (
     IncidentReportRequest,
@@ -14,17 +15,6 @@ from app.models.reliability import (
 )
 
 router = APIRouter()
-
-
-def _require_workspace_membership(workspace_id: str, user_id: str) -> None:
-    if not any(
-        m["workspace_id"] == workspace_id and m["user_id"] == user_id
-        for m in _LOCAL_MEMBERSHIPS
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access denied: you are not a member of this workspace.",
-        )
 
 
 def _diagnose_deterministically(incident_type: IncidentType) -> Tuple[str, RiskLevel, str]:
@@ -59,7 +49,7 @@ def list_incidents(
     workspace_id: str = Query(...),
     current_user: UserProfile = Depends(get_current_user),
 ):
-    _require_workspace_membership(workspace_id, current_user.id)
+    require_workspace_membership(workspace_id, current_user.id)
     return [
         IncidentResponse(**inc)
         for inc in _LOCAL_INCIDENTS.values()
@@ -72,7 +62,7 @@ def report_incident(
     payload: IncidentReportRequest,
     current_user: UserProfile = Depends(get_current_user),
 ):
-    _require_workspace_membership(payload.workspace_id, current_user.id)
+    require_workspace_membership(payload.workspace_id, current_user.id)
     diagnosis, risk_level, recommended_action = _diagnose_deterministically(payload.incident_type)
 
     inc_id = str(uuid.uuid4())
@@ -102,7 +92,7 @@ def execute_recovery(
     record = _LOCAL_INCIDENTS.get(incident_id)
     if not record:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")
-    _require_workspace_membership(record["workspace_id"], current_user.id)
+    require_workspace_membership(record["workspace_id"], current_user.id)
 
     risk = record["risk_level"]
     if risk == "MEDIUM" and not body.approved_by_human:

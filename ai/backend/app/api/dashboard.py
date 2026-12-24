@@ -1,14 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import (
     _LOCAL_BUSINESSES,
     _LOCAL_INCIDENTS,
     _LOCAL_INTEGRATIONS,
-    _LOCAL_MEMBERSHIPS,
     _LOCAL_WORKFLOWS,
     _LOCAL_WORKFLOW_LOGS,
     get_current_user,
 )
+from app.core.database import require_workspace_membership
 from app.models.auth import UserProfile
 
 router = APIRouter()
@@ -19,16 +19,8 @@ def get_dashboard_summary(
     workspace_id: str = Query(...),
     current_user: UserProfile = Depends(get_current_user),
 ):
-    """Return real, non-fabricated operational metrics for a workspace."""
-    is_member = any(
-        m["workspace_id"] == workspace_id and m["user_id"] == current_user.id
-        for m in _LOCAL_MEMBERSHIPS
-    )
-    if not is_member:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access denied: you are not a member of this workspace.",
-        )
+    """Return operational metrics for the authenticated workspace member."""
+    require_workspace_membership(workspace_id, current_user.id)
 
     businesses = [b for b in _LOCAL_BUSINESSES.values() if b["workspace_id"] == workspace_id]
     integrations = [i for i in _LOCAL_INTEGRATIONS.values() if i["workspace_id"] == workspace_id]

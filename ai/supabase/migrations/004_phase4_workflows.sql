@@ -24,12 +24,38 @@ CREATE TABLE IF NOT EXISTS public.workflow_execution_logs (
 ALTER TABLE public.workflows ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.workflow_execution_logs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS workflow_workspace_isolation ON public.workflows;
 CREATE POLICY workflow_workspace_isolation ON public.workflows
     FOR ALL
     USING (
         EXISTS (
             SELECT 1 FROM public.workspace_memberships wm
             WHERE wm.workspace_id = workflows.workspace_id
-              AND wm.user_id = auth.uid()
+              AND wm.user_id = (SELECT auth.uid())
+        )
+    )
+    WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM public.workspace_memberships wm
+            WHERE wm.workspace_id = workflows.workspace_id
+              AND wm.user_id = (SELECT auth.uid())
+        )
+    );
+
+DROP POLICY IF EXISTS workflow_logs_workspace_isolation ON public.workflow_execution_logs;
+CREATE POLICY workflow_logs_workspace_isolation ON public.workflow_execution_logs
+    FOR ALL
+    USING (
+        EXISTS (
+            SELECT 1 FROM public.workspace_memberships wm
+            WHERE wm.workspace_id = workflow_execution_logs.workspace_id
+              AND wm.user_id = (SELECT auth.uid())
+        )
+    )
+    WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM public.workspace_memberships wm
+            WHERE wm.workspace_id = workflow_execution_logs.workspace_id
+              AND wm.user_id = (SELECT auth.uid())
         )
     );
