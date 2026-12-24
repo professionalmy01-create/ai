@@ -94,18 +94,13 @@ def execute_recovery(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")
     require_workspace_membership(record["workspace_id"], current_user.id)
 
-    risk = record["risk_level"]
-    if risk == "MEDIUM" and not body.approved_by_human:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="MEDIUM risk recovery requires human approval.",
-        )
-    if risk == "HIGH" and (not body.approved_by_human or not body.explicit_authorization_code):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="HIGH risk recovery requires human approval and explicit authorization code.",
-        )
-
-    record["status"] = "resolved"
-    record["outcome_verified"] = bool(body.expected_business_outcome)
-    return IncidentResponse(**record)
+    # Approval is not execution, and a caller-provided expected outcome is not
+    # independent evidence. Until a real, allowlisted recovery adapter and
+    # verification step exist, fail closed and leave the incident unchanged.
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail=(
+            "Recovery execution is not configured. The incident remains unchanged; "
+            "approval or a caller-supplied expected outcome cannot mark it resolved."
+        ),
+    )

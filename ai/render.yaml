@@ -2,21 +2,19 @@ services:
   - type: web
     name: aire-v15-backend
     runtime: python
-    rootDir: backend
+    rootDir: ai/backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: ENVIRONMENT
         value: production
-      - key: JWT_ALGORITHM
-        value: HS256
-      - key: ACCESS_TOKEN_EXPIRE_MINUTES
-        value: "60"
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_KEY
         sync: false
-      - key: JWT_SECRET_KEY
-        generateValue: true
+      # Required by the persistent database layer. Set this only in the
+      # Render backend environment; never expose it as a VITE_* variable.
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
       - key: CORS_ORIGINS
         sync: false
