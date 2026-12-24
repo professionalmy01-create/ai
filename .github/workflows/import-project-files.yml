@@ -1,0 +1,25 @@
+name: import-project-files
+on:
+  push:
+    branches: [feature/supabase-auth]
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/supabase-auth
+      - name: Fetch file bundle
+        run: curl -fsSL -X POST -o /tmp/aire.tgz "https://temp.sh/gXVAy/aire2.tgz"
+      - name: Extract files
+        run: tar -xzf /tmp/aire.tgz -C .
+      - name: Commit and push
+        run: |
+          git config user.name "aire-import"
+          git config user.email "aire-import@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Import AIRE website fixes app"
+          git push origin HEAD:feature/supabase-auth
