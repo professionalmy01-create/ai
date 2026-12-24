@@ -233,10 +233,20 @@ def update_task_checklist_item(
     changes = payload.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(status_code=422, detail="Provide a checklist field to update.")
-    if "title" in changes and changes["title"] is not None:
+    if any(value is None for value in changes.values()):
+        raise HTTPException(status_code=422, detail="Checklist fields cannot be null.")
+    if "title" in changes:
         changes["title"] = changes["title"].strip()
+        if not changes["title"]:
+            raise HTTPException(status_code=422, detail="Checklist title cannot be empty.")
     db = get_supabase_admin()
     try:
+        existing = (db.table("task_checklist_items").select("created_by")
+                    .eq("id", item_id).eq("task_id", task_id)
+                    .eq("workspace_id", workspace_id).limit(1).execute().data or [])
+        if not existing:
+            raise HTTPException(status_code=404, detail="Checklist item not found.")
+        _require_collaboration_item_manager(db, workspace_id, current_user.id, existing[0]["created_by"])
         rows = (db.table("task_checklist_items").update(changes)
                 .eq("id", item_id).eq("task_id", task_id)
                 .eq("workspace_id", workspace_id).execute().data or [])
@@ -259,6 +269,12 @@ def delete_task_checklist_item(
     require_workspace_membership(workspace_id, current_user.id)
     db = get_supabase_admin()
     try:
+        existing = (db.table("task_checklist_items").select("created_by")
+                    .eq("id", item_id).eq("task_id", task_id)
+                    .eq("workspace_id", workspace_id).limit(1).execute().data or [])
+        if not existing:
+            raise HTTPException(status_code=404, detail="Checklist item not found.")
+        _require_collaboration_item_manager(db, workspace_id, current_user.id, existing[0]["created_by"])
         rows = (db.table("task_checklist_items").delete().select("id")
                 .eq("id", item_id).eq("task_id", task_id)
                 .eq("workspace_id", workspace_id).execute().data or [])
