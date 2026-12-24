@@ -23,7 +23,7 @@ uvicorn app.main:app --reload --port 8000
 
 ### 2. Run Backend Tests
 ```bash
-cd backend
+cd ai/backend
 pytest -v
 ```
 
@@ -63,7 +63,7 @@ The service-role key bypasses Row-Level Security. Backend routes must perform ex
 ## Deployment
 
 - **Backend (Render):** Connect the repository to Render using `render.yaml`. Set `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `CORS_ORIGINS` in the Render service environment.
-- **Frontend (Cloudflare Pages):** Set root directory to `frontend`, build command `npm run build`, output directory `dist`, and environment variable `VITE_API_BASE_URL` pointing to your Render backend URL.
+- **Frontend (Cloudflare Pages):** Set root directory to `ai/frontend`, build command `npm run build`, output directory `dist`, and environment variable `VITE_API_BASE_URL` pointing to your Render backend URL.
 
 ## Known implementation limitations
 
