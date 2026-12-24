@@ -45,6 +45,7 @@ Apply the migrations in numerical order. Review each migration and test it in a 
 5. `ai/supabase/migrations/005_phase5_reliability.sql`
 6. `ai/supabase/migrations/006_projects_tasks.sql`
 7. `ai/supabase/migrations/007_task_collaboration.sql`
+8. `ai/supabase/migrations/008_task_collaboration_permissions.sql`
 
 Do not apply migrations from this repository automatically as part of deployment. Confirm the target Supabase project and review pending migrations first.
 
@@ -68,4 +69,5 @@ The service-role key bypasses Row-Level Security. Backend routes must perform ex
 
 - Incident and recovery data are currently held in process memory, not persisted to Supabase.
 - Recovery execution is intentionally disabled until a real allowlisted recovery adapter and independent outcome verification are implemented. Human approval alone does not execute or verify recovery.
+- Migration 008 narrows task comments and checklist edits/deletes to the record creator or workspace owner/admin. Apply it after migration 007 to replace the earlier broad policies.
 - Several integration and workflow operations remain demo or partially implemented features. Do not treat demo connection checks or unsupported workflow actions as successful external operations.
