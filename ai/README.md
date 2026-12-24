@@ -15,7 +15,7 @@
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
 pip install -r requirements.txt
 cp .env.example .env
 uvicorn app.main:app --reload --port 8000
@@ -36,14 +36,36 @@ npm run dev
 
 ## Database (Supabase)
 
-Run the SQL migrations in order inside your Supabase SQL Editor:
+Apply the migrations in numerical order. Review each migration and test it in a non-production environment before applying it to production.
+
 1. `supabase/migrations/001_phase1_foundation.sql`
 2. `supabase/migrations/002_phase2_business_creation.sql`
 3. `supabase/migrations/003_phase3_integrations.sql`
 4. `supabase/migrations/004_phase4_workflows.sql`
 5. `supabase/migrations/005_phase5_reliability.sql`
+6. `supabase/migrations/006_projects_tasks.sql`
+7. `supabase/migrations/007_task_collaboration.sql`
+
+Do not apply migrations from this repository automatically as part of deployment. Confirm the target Supabase project and review pending migrations first.
+
+## Backend environment variables
+
+Configure these on the backend host only:
+
+- `SUPABASE_URL`: Supabase project URL.
+- `SUPABASE_KEY`: Supabase publishable key (or legacy anon key), used for non-privileged operations.
+- `SUPABASE_SERVICE_ROLE_KEY`: required by the backend's privileged persistence layer. Store it as a Render secret/environment variable. Never put it in frontend `VITE_*` variables, source control, or browser code.
+- `CORS_ORIGINS`: comma-separated allowed frontend origins.
+
+The service-role key bypasses Row-Level Security. Backend routes must perform explicit authentication, workspace-membership, and resource-scope checks before using the privileged client. Keep this key private and rotate it if it is exposed.
 
 ## Deployment
 
-- **Backend (Render):** Connect the repository to Render using `render.yaml` and set `SUPABASE_URL`, `SUPABASE_KEY`, and `CORS_ORIGINS`.
+- **Backend (Render):** Connect the repository to Render using `render.yaml`. Set `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `CORS_ORIGINS` in the Render service environment.
 - **Frontend (Cloudflare Pages):** Set root directory to `frontend`, build command `npm run build`, output directory `dist`, and environment variable `VITE_API_BASE_URL` pointing to your Render backend URL.
+
+## Known implementation limitations
+
+- Incident and recovery data are currently held in process memory, not persisted to Supabase.
+- Recovery execution is intentionally disabled until a real allowlisted recovery adapter and independent outcome verification are implemented. Human approval alone does not execute or verify recovery.
+- Several integration and workflow operations remain demo or partially implemented features. Do not treat demo connection checks or unsupported workflow actions as successful external operations.
