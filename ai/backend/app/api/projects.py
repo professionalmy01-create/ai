@@ -1,7 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.deps import get_current_user
-from app.core.database import get_supabase_admin, require_workspace_membership
+from app.core.database import (
+    _require_collaboration_item_manager,
+    get_supabase_admin,
+    require_workspace_membership,
+)
 from app.models.auth import UserProfile
 from app.models.projects import (
     ProjectCreateRequest, ProjectResponse, TaskCreateRequest,
