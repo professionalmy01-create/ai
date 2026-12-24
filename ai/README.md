@@ -6,14 +6,14 @@
 
 - **Frontend:** React + TypeScript + Vite + Tailwind CSS (`frontend/`)
 - **Backend:** Python + FastAPI + Pydantic (`backend/`)
-- **Database:** Supabase PostgreSQL with Row-Level Security (`supabase/migrations/`)
+- **Database:** Supabase PostgreSQL with Row-Level Security (`ai/supabase/migrations/`)
 - **Hosting:** Cloudflare Pages (Frontend) + Render (Backend)
 
 ## Local Setup
 
 ### 1. Backend
 ```bash
-cd backend
+cd ai/backend
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
 pip install -r requirements.txt
@@ -29,7 +29,7 @@ pytest -v
 
 ### 3. Frontend
 ```bash
-cd frontend
+cd ai/frontend
 npm install
 npm run dev
 ```
@@ -38,13 +38,13 @@ npm run dev
 
 Apply the migrations in numerical order. Review each migration and test it in a non-production environment before applying it to production.
 
-1. `supabase/migrations/001_phase1_foundation.sql`
-2. `supabase/migrations/002_phase2_business_creation.sql`
-3. `supabase/migrations/003_phase3_integrations.sql`
-4. `supabase/migrations/004_phase4_workflows.sql`
-5. `supabase/migrations/005_phase5_reliability.sql`
-6. `supabase/migrations/006_projects_tasks.sql`
-7. `supabase/migrations/007_task_collaboration.sql`
+1. `ai/supabase/migrations/001_phase1_foundation.sql`
+2. `ai/supabase/migrations/002_phase2_business_creation.sql`
+3. `ai/supabase/migrations/003_phase3_integrations.sql`
+4. `ai/supabase/migrations/004_phase4_workflows.sql`
+5. `ai/supabase/migrations/005_phase5_reliability.sql`
+6. `ai/supabase/migrations/006_projects_tasks.sql`
+7. `ai/supabase/migrations/007_task_collaboration.sql`
 
 Do not apply migrations from this repository automatically as part of deployment. Confirm the target Supabase project and review pending migrations first.
 
