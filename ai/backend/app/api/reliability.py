@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 import uuid
 from typing import List, Tuple
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.deps import _LOCAL_INCIDENTS, get_current_user
+from app.api.deps import _LOCAL_INCIDENTS, _LOCAL_INTEGRATIONS, get_current_user
 from app.core.database import require_workspace_membership
 from app.models.auth import UserProfile
 from app.models.reliability import (
@@ -63,6 +64,14 @@ def report_incident(
     current_user: UserProfile = Depends(get_current_user),
 ):
     require_workspace_membership(payload.workspace_id, current_user.id)
+
+    integration = _LOCAL_INTEGRATIONS.get(payload.integration_id)
+    if not integration or integration["workspace_id"] != payload.workspace_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Integration not found in this workspace.",
+        )
+
     diagnosis, risk_level, recommended_action = _diagnose_deterministically(payload.incident_type)
 
     inc_id = str(uuid.uuid4())
