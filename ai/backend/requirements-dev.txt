@@ -1,0 +1,3 @@
+-r requirements.txt
+# Required only for the PostgreSQL integrity tests in tests/test_workspace_relational_integrity_db.py
+psycopg2-binary==2.9.13
