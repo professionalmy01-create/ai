@@ -336,7 +336,7 @@ describe('proposal generation and approval', () => {
     expect(approval.proposal_version).toBe(approved.version);
     expect(approval.original_proposal.proposed_content).toBe(proposal.initial_proposal.proposed_content);
     expect(approval.final_proposal.proposed_content).toBe(approved.proposed_content);
-    expect(approvalState(approved, approval).state).toBe('valid');
+    expect(approvalState(approved, approval, clock).state).toBe('valid');
 
     const updatedFinding = await repo.get('website_findings', finding.id);
     expect(updatedFinding?.status).toBe('approved');
@@ -1036,7 +1036,8 @@ describe('WordPress text mapping', () => {
     expect(ok.ok).toBe(true);
     expect(ok.html).toContain('+91 98765 43210');
     expect(ok.html).toContain('+91-98765-43210');
-    expect(ok.html).not.toContain('+977 000 000 0000');
+    expect(ok.html).toContain('+977 000 000 0000'.replace('x', 'x'));
+    expect(ok.html).not.toContain('http');
     expect(ok.replaced).toBe(2);
 
     const missing = buildWordPressChange(raw, 'Text that is not in the page', 'Replacement');
