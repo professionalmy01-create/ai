@@ -1,4 +1,4 @@
-"""PostgreSQL regression tests for migration 009 (workspace-consistent keys).
+"""PostgreSQL regression tests for migrations 009 and 010 (workspace-consistent keys).
 
 These tests need a disposable PostgreSQL server. Point AIRE_TEST_DATABASE_URL at
 a local or throwaway database owned by a superuser. Each test creates and drops
@@ -13,9 +13,15 @@ import os
 import pytest
 
 if not os.environ.get("AIRE_TEST_DATABASE_URL", "").strip():
-    pytest.skip("AIRE_TEST_DATABASE_URL is not set; skipping PostgreSQL integrity tests.", allow_module_level=True)
+    _message = "AIRE_TEST_DATABASE_URL is not set; skipping PostgreSQL integrity tests."
+    if os.environ.get("AIRE_REQUIRE_DB_TESTS") == "1":
+        raise RuntimeError(f"AIRE_REQUIRE_DB_TESTS=1 but {_message}")
+    pytest.skip(_message, allow_module_level=True)
 
-psycopg2 = pytest.importorskip("psycopg2")
+if os.environ.get("AIRE_REQUIRE_DB_TESTS") == "1":
+    import psycopg2  # noqa: E402
+else:
+    psycopg2 = pytest.importorskip("psycopg2")
 from psycopg2 import errors as pg_errors  # noqa: E402
 
 from integrity_db_helpers import (  # noqa: E402
@@ -35,6 +41,10 @@ from integrity_db_specs import (  # noqa: E402
     NEW_FKS,
     OLD_FKS,
     PREFLIGHT_MESSAGES,
+    TASK_NEW_FK,
+    TASK_NEW_FK_DEFINITION,
+    TASK_OLD_FK,
+    TASK_PREFLIGHT_MESSAGE,
 )
 
 
@@ -116,3 +126,81 @@ def test_migration_009_is_not_silently_rerunnable(integrity_db):
         _apply_migration(integrity_db, 9)
     integrity_db.rollback()
     assert "already exists" in str(excinfo.value)
+
+
+def test_migration_010_replaces_task_project_fk_with_composite(integrity_db):
+    foreign_keys = _foreign_keys(integrity_db)
+    assert TASK_OLD_FK not in foreign_keys
+    assert TASK_NEW_FK in foreign_keys, f"missing foreign key {TASK_NEW_FK}"
+    assert foreign_keys[TASK_NEW_FK]["table"] == "tasks"
+    assert TASK_NEW_FK_DEFINITION in foreign_keys[TASK_NEW_FK]["definition"]
+    with integrity_db.cursor() as cur:
+        cur.execute(
+            "select 1 from pg_constraint where conname = 'projects_id_workspace_id_key'"
+        )
+        assert cur.fetchone() is not None
+
+
+def test_task_composite_fk_rejects_cross_workspace_insert(integrity_db):
+    ids = _seed_two_workspaces(integrity_db, suffix="task-insert")
+    error = _execute_expect_error(
+        integrity_db,
+        "insert into public.tasks (workspace_id, project_id, title, created_by) "
+        "values (%s, %s, 'Cross task', %s)",
+        (ids["ws_a"], ids["proj_b"], ids["owner"]),
+    )
+    assert isinstance(error, pg_errors.ForeignKeyViolation), repr(error)
+    assert TASK_NEW_FK in str(error)
+
+
+def test_task_composite_fk_rejects_moving_task_or_project_to_another_workspace(integrity_db):
+    ids = _seed_two_workspaces(integrity_db, suffix="task-move")
+    task_error = _execute_expect_error(
+        integrity_db,
+        "update public.tasks set workspace_id = %s where id = %s",
+        (ids["ws_b"], ids["task_a"]),
+    )
+    assert isinstance(task_error, pg_errors.ForeignKeyViolation), repr(task_error)
+    assert TASK_NEW_FK in str(task_error)
+
+    project_error = _execute_expect_error(
+        integrity_db,
+        "update public.projects set workspace_id = %s where id = %s",
+        (ids["ws_b"], ids["proj_a"]),
+    )
+    assert isinstance(project_error, pg_errors.ForeignKeyViolation), repr(project_error)
+    assert TASK_NEW_FK in str(project_error)
+
+
+def test_project_cascade_delete_stays_inside_one_workspace(integrity_db):
+    ids = _seed_two_workspaces(integrity_db, suffix="task-cascade")
+    _execute(integrity_db, "delete from public.projects where id = %s", (ids["proj_a"],))
+    assert _count(
+        integrity_db, "select count(*) from public.tasks where workspace_id = %s", (ids["ws_a"],)
+    ) == 0
+    assert _count(
+        integrity_db, "select count(*) from public.tasks where workspace_id = %s", (ids["ws_b"],)
+    ) == 1
+
+
+def test_migration_010_preflight_blocks_mismatched_task(admin_connection):
+    with _temporary_database(admin_connection, upto=9) as conn:
+        ids = _seed_two_workspaces(conn, suffix="task-preflight")
+        _execute(
+            conn,
+            "insert into public.tasks (workspace_id, project_id, title, created_by) "
+            "values (%s, %s, 'Cross task', %s)",
+            (ids["ws_a"], ids["proj_b"], ids["owner"]),
+        )
+        with pytest.raises(pg_errors.RaiseException) as excinfo:
+            _apply_migration(conn, 10)
+        conn.rollback()
+        assert TASK_PREFLIGHT_MESSAGE in str(excinfo.value)
+        foreign_keys = _foreign_keys(conn)
+        assert TASK_OLD_FK in foreign_keys, "preflight failure removed the old task FK"
+        assert TASK_NEW_FK not in foreign_keys, "preflight failure still added the composite task FK"
+        with conn.cursor() as cur:
+            cur.execute(
+                "select 1 from pg_constraint where conname = 'projects_id_workspace_id_key'"
+            )
+            assert cur.fetchone() is None

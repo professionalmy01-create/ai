@@ -8,11 +8,18 @@ from pathlib import Path
 import pytest
 
 TEST_DATABASE_URL = os.environ.get("AIRE_TEST_DATABASE_URL", "").strip()
+REQUIRE_DB_TESTS = os.environ.get("AIRE_REQUIRE_DB_TESTS") == "1"
 
 if not TEST_DATABASE_URL:
-    pytest.skip("AIRE_TEST_DATABASE_URL is not set; skipping PostgreSQL integrity tests.", allow_module_level=True)
+    _message = "AIRE_TEST_DATABASE_URL is not set; skipping PostgreSQL integrity tests."
+    if REQUIRE_DB_TESTS:
+        raise RuntimeError(f"AIRE_REQUIRE_DB_TESTS=1 but {_message}")
+    pytest.skip(_message, allow_module_level=True)
 
-psycopg2 = pytest.importorskip("psycopg2")
+if REQUIRE_DB_TESTS:
+    import psycopg2  # noqa: E402
+else:
+    psycopg2 = pytest.importorskip("psycopg2")
 from psycopg2 import errors as pg_errors, sql  # noqa: E402
 from psycopg2.extras import register_uuid  # noqa: E402
 
@@ -61,7 +68,7 @@ def _apply_migration(conn, number):
 
 
 @contextmanager
-def _temporary_database(admin_connection, upto=9):
+def _temporary_database(admin_connection, upto=10):
     name = f"aire_test_{uuid.uuid4().hex[:12]}"
     dsn = psycopg2.extensions.parse_dsn(TEST_DATABASE_URL)
     dsn["dbname"] = name
@@ -101,7 +108,7 @@ def admin_connection():
 
 @pytest.fixture(scope="module")
 def integrity_db(admin_connection):
-    with _temporary_database(admin_connection, upto=9) as conn:
+    with _temporary_database(admin_connection, upto=10) as conn:
         yield conn
 
 
@@ -161,13 +168,18 @@ def _user(conn):
 
 def _seed_two_workspaces(conn, suffix=""):
     owner = _user(conn)
-    ids = {"ws_a": uuid.uuid4(), "ws_b": uuid.uuid4()}
+    ids = {"owner": owner, "ws_a": uuid.uuid4(), "ws_b": uuid.uuid4()}
     for key in ("a", "b"):
         ws = ids[f"ws_{key}"]
         _insert(conn, "workspaces", id=ws, name=f"Workspace {key} {suffix}", slug=f"ws-{ws}", created_by=owner)
         ids[f"biz_{key}"] = uuid.uuid4()
         _insert(conn, "businesses", id=ids[f"biz_{key}"], workspace_id=ws, name="Business",
                 industry="Software", business_type="SaaS")
+        ids[f"proj_{key}"] = uuid.uuid4()
+        _insert(conn, "projects", id=ids[f"proj_{key}"], workspace_id=ws, name="Project", created_by=owner)
+        ids[f"task_{key}"] = uuid.uuid4()
+        _insert(conn, "tasks", id=ids[f"task_{key}"], workspace_id=ws, project_id=ids[f"proj_{key}"],
+                title="Task", created_by=owner)
         ids[f"int_{key}"] = uuid.uuid4()
         _insert(conn, "integrations", id=ids[f"int_{key}"], workspace_id=ws, business_id=ids[f"biz_{key}"],
                 name="Integration", integration_type="api", base_url="https://example.com")

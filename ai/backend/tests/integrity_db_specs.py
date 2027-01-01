@@ -58,3 +58,11 @@ COLLAB_TABLES = (
     ("task_comments", "comments", "body"),
     ("task_checklist_items", "checklist", "title"),
 )
+TASK_OLD_FK = "tasks_project_id_fkey"
+TASK_NEW_FK = "tasks_project_workspace_fkey"
+TASK_NEW_FK_DEFINITION = (
+    "FOREIGN KEY (project_id, workspace_id) REFERENCES projects(id, workspace_id)"
+)
+TASK_PREFLIGHT_MESSAGE = (
+    "Migration 010 blocked: 1 tasks reference projects in another workspace."
+)
