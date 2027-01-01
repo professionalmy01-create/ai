@@ -1,3 +1,7 @@
 -r requirements.txt
-# Required only for the PostgreSQL integrity tests in tests/test_workspace_relational_integrity_db.py
+# Required for the PostgreSQL integrity and RLS tests in
+# tests/test_workspace_relational_integrity_db.py, tests/test_collaboration_rls_db.py,
+# and tests/test_workspace_rls_db.py.
+# Set AIRE_TEST_DATABASE_URL to a disposable server. Set AIRE_REQUIRE_DB_TESTS=1
+# in CI so the suite fails instead of skipping when no database URL is set.
 psycopg2-binary==2.9.13
